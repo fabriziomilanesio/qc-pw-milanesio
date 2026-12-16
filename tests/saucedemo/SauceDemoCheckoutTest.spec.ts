@@ -89,7 +89,9 @@ test.describe(
 
           const inventoryPage = new SauceInventoryPage(page);
           await inventoryPage.openProductDetail(scenario.products[0]);
+          await expect(page).toHaveURL(/inventory-item\.html/);
           const productDetailPage = new SauceProductDetailPage(page);
+          await expect(productDetailPage.productName).toHaveText(scenario.products[0]);
 
           expect(await productDetailPage.isAddToCartButtonVisible()).toBe(true);
           await productDetailPage.toggleAddToCart();
@@ -118,33 +120,40 @@ test.describe(
           await inventoryPage.openCart();
 
           const cartPage = new SauceCartPage(page);
-          expect(await cartPage.getItemNames()).toEqual(scenario.products);
-          await cartPage.checkout();
+          await test.step("Verificar los productos del carrito", async () => {
+            await cartPage.waitUntilLoaded();
+            expect(await cartPage.getItemCount()).toBe(scenario.products.length);
+            expect(await cartPage.getItemNames()).toEqual(scenario.products);
+            await cartPage.checkout();
+          });
 
           const informationPage = new SauceCheckoutInformationPage(page);
-          await informationPage.fillDataAndContinue(
-            scenario.customer.firstName,
-            scenario.customer.lastName,
-            scenario.customer.postalCode,
-          );
+          await test.step("Completar los datos del cliente", async () => {
+            await informationPage.fillDataAndContinue(
+              scenario.customer.firstName,
+              scenario.customer.lastName,
+              scenario.customer.postalCode,
+            );
+          });
 
           const overviewPage = new SauceCheckoutOverviewPage(page);
-          await overviewPage.waitUntilLoaded();
-          expect(await overviewPage.getItemCount()).toBe(
-            scenario.products.length,
-          );
-          expect(await overviewPage.getItemNames()).toEqual(scenario.products);
-          expect(await overviewPage.getSubtotal()).toBe(
-            scenario.expected.subtotal,
-          );
-          expect(await overviewPage.getTax()).toBe(scenario.expected.tax);
-          expect(await overviewPage.getTotal()).toBe(scenario.expected.total);
+          await test.step("Verificar productos e importes del resumen", async () => {
+            await overviewPage.waitUntilLoaded();
+            expect(await overviewPage.getItemCount()).toBe(scenario.products.length);
+            expect(await overviewPage.getItemNames()).toEqual(scenario.products);
+            expect(await overviewPage.getSubtotal()).toBe(scenario.expected.subtotal);
+            expect(await overviewPage.getTax()).toBe(scenario.expected.tax);
+            expect(await overviewPage.getTotal()).toBe(scenario.expected.total);
+          });
 
-          await overviewPage.finish();
-          const completePage = new SauceCheckoutCompletePage(page);
-          await expect
-            .poll(() => completePage.getCompleteHeaderText())
-            .toBe(scenario.expected.confirmation);
+          await test.step("Finalizar y verificar la confirmación", async () => {
+            await overviewPage.finish();
+            await expect(page).toHaveURL(/\/checkout-complete\.html$/);
+            const completePage = new SauceCheckoutCompletePage(page);
+            await expect
+              .poll(() => completePage.getCompleteHeaderText())
+              .toBe(scenario.expected.confirmation);
+          });
         },
       );
     }
