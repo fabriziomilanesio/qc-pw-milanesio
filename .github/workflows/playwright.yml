@@ -1,7 +1,7 @@
 name: SauceDemo Playwright
 on:
   push:
-    branches: [ main, master ]
+    branches: [ develop ]
   pull_request:
 jobs:
   test:
